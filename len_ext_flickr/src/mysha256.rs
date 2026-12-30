@@ -6,7 +6,43 @@ type Word = u32;
 const MESSAGE_BLK_SIZE: usize = 512;
 const BIT_WORD_SIZE: usize = size_of::<Word>() * 8; // size_of returns nbr of bytes
 
-// Round constants
+/// Applies padding to provided message bytes, so that padded message is a multiple
+/// of 512.
+///
+/// Function doesn't modify provided message, it returns a new padded message.
+fn apply_padding(msg: &Vec<u8>) -> Vec<u8> {
+    let mut padded_msg = msg.clone();
+
+    // msg len in bits
+    let l: u64 = msg.len().wrapping_mul(8) as u64;
+    let l_mod: u64 = l % 512;
+    let val_to_sub: i64 = ((l_mod + 1) % 512) as i64;
+
+    let mut k: i64 = (448 - val_to_sub + 512) % 512;
+
+    // first we append '1' bit to the end of message
+    let one_bit: u8 = 1 << 7;
+    padded_msg.push(one_bit);
+
+    // But by appending '1' we also append seven '0' bits, since we operate on bytes
+    // So we must subtract 7 from k, since we already appended those '0' bits
+    k = k - 7;
+
+    // now we must append all zero bytes
+    let zero_bytes_to_append = k / 8;
+
+    for _ in 0..zero_bytes_to_append {
+        padded_msg.push(0);
+    }
+
+    // Then we append the 64-bit block that is equal to the number l expressed
+    // using a binary big-endian representation
+    padded_msg.extend_from_slice(&l.to_be_bytes());
+
+    return padded_msg;
+}
+
+/// Round constants
 const K: [Word; 64] = [
     0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4,
     0xab1c5ed5, 0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe,
@@ -20,7 +56,7 @@ const K: [Word; 64] = [
     0xc67178f2,
 ];
 
-// Initial hash values
+/// Initial hash values
 const INITIAL_H: [Word; 8] = [
     0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab,
     0x5be0cd19,
